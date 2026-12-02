@@ -61,7 +61,17 @@ function packArt(p){
 }
 const silhouettes={
 mammal:'M8 18h8v-3h19v2h7v-6h3V8h3v4h5v4h3v8h-8v3h-4v11h-5V26H23v12h-5V27h-6v-4H8v-3H3v-4h5z',bird:'M12 23h8l-10-9h8l16 8 5-5 2-8h8v4h7l4 3h-8v8h-6l-4 8H23v-3H12z',bug:'M28 21 13 9 6 12v11l11 6-7 5 2 6 16-6 6-5h4l6 5 16 6 2-6-7-5 11-6V12l-7-3-15 12-6 4-2-7-2 7z',plant:'M34 7h4v32h-4z M33 27 21 23l-8-11 11 2 9 7z M39 20l9-9 12-2-7 11-14 6z M32 33l-14-3-7-8 13 2 9 4z M40 33l11-9 10 1-6 8-15 4z',flower:'M20 34h31l-2 4H22z M34 34V23h4v11z M13 12l11 3 5 6L35 6l6 15 7-6 12-3-5 14-11 6H28l-11-6z',fungus:'M27 23h17v15H27z M8 22v-5h5v-6h9V7h26v4h10v6h5v5H8z',frog:'M15 28v-6h7v-8h7v4h14v-4h7v8h7v6h6v6H48l-4 4H26l-4-4H9v-6z',fish:'M12 23 6 15h-2v18h3l7-7h5l7 5h21l13-8-13-8H30l-6-4v6h-4z',shrimp:'M10 16h8l4-7h18l10 6v12l-7 8H28v-8h12v-8h-9v5h-9l-6-4h-6z M25 33h13v5H26z',shell:'M21 35v-3h-7V18h4v-6h7V8h18v4h7v6h5v14h-7v4H21z',turtle:'M15 23h7v-7h23v5h7v-5h10v8h-8l-5 6v7h-7v-6H25v6h-7v-8h-7V23z',octopus:'M22 26v-9l7-8h15l7 8v9h7v4h5v6h-8v-5h-8v7h-5v-6h-9v6h-6v-8h-7v4h-9v-5h7z',star:'M35 5h5l5 11 16 1 2 5-13 7 3 14h-6l-10-9-11 9h-6l3-14-13-7 2-5 16-1z',jelly:'M12 22v-6h5v-5h8V7h23v4h8v5h5v6H12z M20 23h4v13h-4zm9 0h4v16h-4zm10 0h4v16h-4zm10 0h4v13h-4z',crab:'M5 13h5v5h7v-5h5v9h5v-7h20v7h5v-9h5v5h7v-5h5v11h-8v5h-8v6h-6v-5H27v5h-6v-6h-8v-5H5z'};
-function scene(s){
+const photoFor=s=>typeof ATLAS_PHOTOS==='object'&&Object.hasOwn(ATLAS_PHOTOS,s.id)?ATLAS_PHOTOS[s.id]:null;
+const LICENSE_LABELS={'cc0':'CC0','cc-by':'CC BY 4.0','cc-by-sa':'CC BY-SA 4.0','pd':'公有领域'};
+function photoCredit(s){
+ const p=photoFor(s);if(!p)return '<p class="photo-credit">像素示意图 · 暂无已核实授权实拍</p>';
+ const lic=p.licenseUrl||({'cc0':'https://creativecommons.org/publicdomain/zero/1.0/','cc-by':'https://creativecommons.org/licenses/by/4.0/','cc-by-sa':'https://creativecommons.org/licenses/by-sa/4.0/'})[p.license];
+ return '<p class="photo-credit">实拍 · <a href="'+esc(p.source)+'" target="_blank" rel="noopener noreferrer">'+esc(p.author)+'</a> · <a href="'+esc(lic)+'" target="_blank" rel="noopener noreferrer">'+esc(p.licenseLabel||LICENSE_LABELS[p.license])+'</a><br><span>已缩放；卡面裁切显示</span></p>';
+}
+function scene(s,lazy=false){
+ const ph=photoFor(s);
+ if(ph)return '<div class="scene scene-photo"><span class="scene-fallback" aria-hidden="true">◈</span><img src="photos/'+Math.floor((s.id-1)/15)+'/'+s.id+'.svg" alt="'+s.name+'实拍" '+(lazy?'loading="lazy"':'fetchpriority="high"')+' decoding="async"><span class="specnum">NO. '+String(s.id).padStart(3,'0')+'</span><span class="photo-mark">实拍</span></div>';
+
  const kind=s.packs[0], forest=kind==='forest'||kind==='meadow', water=kind==='water';
  const pal=kind==='meadow'?['#9d9a80','#72835c','#7b8548','#a8a26e','#dac57c']:kind==='deep'?['#333d69','#253759','#23304d','#527a91','#789da9']:forest?['#727976','#4d6457','#697059','#869075','#b1a17d']:water?['#577688','#557b77','#446b68','#7e9a7f','#90ac9a']:['#6c7c92','#527c8d','#355d76','#74a2a8','#c2a780'];
  const seed=s.id*181;
@@ -88,7 +98,7 @@ function radar(s){
 function rankText(s,i){const read=x=>i===-1?totalScore(x):scores(x)[i], score=read(s),above=SPECIES.filter(o=>read(o)>score).length;return '<h2>'+(i===-1?'综合档案分':STAT_NAMES[i])+'</h2><p>'+s.name+' · '+score+' 分 · 本季第 '+(above+1)+' / '+SPECIES.length+'（同分并列）</p><p>这些是游戏生成的评分，不用于现实物种比较。</p>';}
 const countPath=(s,i)=>{const same=SPECIES.filter(v=>v.path.slice(0,i+1).every((p,j)=>p===s.path[j]));return same.filter(owned).length+'/'+same.length;};
 function card(s,t,isNew=false){
- return '<article class="card '+t+'">'+scene(s)+'<div class="card-info"><div class="namebar">'+badge(t)+'<h2>'+s.name+'</h2>'+btn(String(totalScore(s)),'stat:'+s.id+'--1','overall','aria-label="综合档案分 '+totalScore(s)+'，查看排名"')+'</div><p class="scientific"><i>'+s.sci+'</i></p><hr class="rule">'+radar(s)+'<details class="card-class"><summary>物种分类</summary><dl class="tree">'+s.path.map((label,i)=>'<dt>'+RANK[i]+'</dt><dd style="--i:'+i+'">'+label+'<b>'+countPath(s,i)+'</b></dd>').join('')+'</dl></details><hr class="rule"><p class="fact">'+s.fact+'</p><p class="meta">'+(isNew?'✦ 新发现 · ':'')+'本季图鉴 · '+(t==='N'?'基础卡面':t+' 特别卡面')+'</p><div class="card-tags" aria-label="观察卡包">'+s.packs.map(id=>'<span>'+PACKS.find(p=>p.id===id).name+'</span>').join('')+'</div></div></article>';
+ return '<article class="card '+t+'">'+scene(s)+'<div class="card-info"><div class="namebar">'+badge(t)+'<h2>'+s.name+'</h2>'+btn(String(totalScore(s)),'stat:'+s.id+'--1','overall','aria-label="综合档案分 '+totalScore(s)+'，查看排名"')+'</div><p class="scientific"><i>'+s.sci+'</i></p><hr class="rule">'+radar(s)+'<details class="card-class"><summary>物种分类</summary><dl class="tree">'+s.path.map((label,i)=>'<dt>'+RANK[i]+'</dt><dd style="--i:'+i+'">'+label+'<b>'+countPath(s,i)+'</b></dd>').join('')+'</dl></details><hr class="rule"><p class="fact">'+s.fact+'</p><p class="meta">'+(isNew?'✦ 新发现 · ':'')+'本季图鉴 · '+(t==='N'?'基础卡面':t+' 特别卡面')+'</p><div class="card-tags" aria-label="观察卡包">'+s.packs.map(id=>'<span>'+PACKS.find(p=>p.id===id).name+'</span>').join('')+'</div>'+photoCredit(s)+'</div></article>';
 }
 function nav(){
  const dock=$('dock');dock.className='dock';dock.hidden=page==='draw'||page==='detail';
@@ -113,7 +123,7 @@ function displayDraw(){
 }
 function tile(s){
  const c=data.cards[s.id], label=c?best(s):'';
- return '<article class="mini '+(c?'':'lock')+'">'+btn((c?scene(s)+'<span class="mini-rarity">'+badge(label)+'</span>':'<span class="unknown">?</span>')+'<span class="mini-body"><strong>'+s.name+'</strong><small>'+(c?s.path[4]+' · '+s.path[5]:'未收录 · '+PACKS.find(p=>p.id===s.packs[0]).name.replace('观察包',''))+'</small></span>','show:'+s.id,'tile','aria-label="'+s.name+'"')+(c?favIcon(s):'')+'</article>';
+ return '<article class="mini '+(c?'':'lock')+'">'+btn((c?scene(s,true)+'<span class="mini-rarity">'+badge(label)+'</span>':'<span class="unknown">?</span>')+'<span class="mini-body"><strong>'+s.name+'</strong><small>'+(c?s.path[4]+' · '+s.path[5]:'未收录 · '+PACKS.find(p=>p.id===s.packs[0]).name.replace('观察包',''))+'</small></span>','show:'+s.id,'tile','aria-label="'+s.name+'"')+(c?favIcon(s):'')+'</article>';
 }
 function fullDetail(){
  const s=byId[detailId];
@@ -157,7 +167,7 @@ function tasks(){
  return '<section class="panel trophies"><h1>奖杯 <small>'+done+' / '+entries.length+'</small></h1><p class="meta">开包、收集和连抽都可以解锁。</p><div class="trophy-grid">'+entries.map(([name,desc,n,total])=>'<article class="trophy '+(n>=total?'won':'')+'"><span class="trophy-medal" aria-hidden="true">'+(n>=total?'♜':'◇')+'</span><strong>'+name+'</strong><span>'+desc+'</span><b>'+Math.min(n,total)+'/'+total+'</b></article>').join('')+'</div><details class="binder-options"><summary>套组奖励和亲缘挑战</summary>'+SETS.map(([id,name,ids])=>{const n=ids.filter(i=>data.cards[i]).length;const got=data.claimed.includes(id);return '<article class="award"><h2>♜ '+name+' · '+n+'/'+ids.length+'</h2><p>'+ids.map(id=>(data.cards[id]?'✓ ':'○ ')+byId[id].name).join('　')+'</p><progress value="'+n+'" max="'+ids.length+'" aria-label="'+name+'进度"></progress><div class="row">'+btn(got?'已领取':'领取额外卡包','claim:'+id,'light-button',n<ids.length||got?'disabled':'')+'</div></article>';}).join('')+'<article class="award"><h2>亲缘挑战</h2><p>找出两张同科、不同属的已收录物种。</p>'+(data.task?'<p>✓ 已完成 · 奖励已领取</p>':'<div class="row"><select class="task-select" id="relation1" aria-label="第一张">'+options+'</select><select class="task-select" id="relation2" aria-label="第二张">'+options+'</select>'+btn('检验组合','relation')+'</div><p id="taskfeedback" role="status"></p>')+'</article></details></section>';
 }
 function settings(){
- return '<section class="panel"><h1>存档</h1><p class="meta">当前浏览器保存 · 不登录、不上传游戏进度</p><article class="award"><h2>观察记录</h2><p>开包 '+data.opened+' 次 · 发现 '+count()+' 种 · 观察笔记 '+data.notes+' · 额外卡包 '+data.bonus+'</p><p>清除浏览器数据或换设备前，先导出备份；导入会替换当前进度。</p><div class="row">'+btn('导出备份','export')+btn('导入备份','import')+'<input id="import" type="file" accept=".json,application/json" hidden></div></article><article class="award"><h2>关于万物图鉴</h2><p>本游戏使用原创代码与像素示意图。卡片按界、门、纲、目、科、属、种归类；卡包名表示观察场景，不保证其中每个物种都专属于该环境。</p><p>分类参考 <a href="https://www.gbif.org/" target="_blank" rel="noopener">GBIF</a>，不作为鉴定、食用或饲养指南。</p></article></section>';
+ return '<section class="panel"><h1>存档</h1><p class="meta">当前浏览器保存 · 不登录、不上传游戏进度</p><article class="award"><h2>观察记录</h2><p>开包 '+data.opened+' 次 · 发现 '+count()+' 种 · 观察笔记 '+data.notes+' · 额外卡包 '+data.bonus+'</p><p>清除浏览器数据或换设备前，先导出备份；导入会替换当前进度。</p><div class="row">'+btn('导出备份','export')+btn('导入备份','import')+'<input id="import" type="file" accept=".json,application/json" hidden></div></article><article class="award"><h2>关于万物图鉴</h2><p>本游戏使用原创代码和获授权的物种摄影。每张照片都标注摄影者、原始出处和许可；暂缺合规照片的卡使用像素示意图。卡片按界、门、纲、目、科、属、种归类；卡包名表示观察场景，不保证其中每个物种都专属于该环境。</p><p>分类参考 <a href="https://www.gbif.org/" target="_blank" rel="noopener">GBIF</a>，不作为鉴定、食用或饲养指南。</p></article></section>';
 }
 function render(){
  app.innerHTML=(storageFailed?'<p class="note" role="alert">浏览器存档暂不可用，请在「存档」页导出备份。</p>':'')+({home,draw:displayDraw,detail:fullDetail,collection,tasks,settings,market}[page]||home)();
@@ -169,20 +179,49 @@ function slot(n){if(n<0||n>=data.last.length)return;current=n;fancy=false;render
 function nextCard(){if(current<data.last.length-1){slot(current+1);app.querySelector('.next')?.focus({preventScroll:true});}else homeAgain();}
 function showModal(html,kind=''){dialog.dataset.kind=kind;dialog.innerHTML='<form method="dialog"><button class="light-button close" aria-label="关闭">关闭</button></form>'+html;if(!dialog.open)dialog.showModal();}
 function details(id){const s=byId[id];if(!s)return;const c=data.cards[id];showModal(c?card(s,best(s)):'<h2>'+s.name+'</h2><p><i>'+s.sci+'</i></p><p>出现于：'+s.packs.map(k=>PACKS.find(p=>p.id===k).name).join('、')+'</p><p>可用 '+cost+' 枚观察笔记补录此物种。</p>'+btn('用笔记补录','redeem:'+id,'light-button',data.notes<cost?'disabled':''),'detail:'+id);}
-function openPack(){
+const cutRange=w=>Math.min(170,Math.max(92,w*.72));
+let cutProgress=0, particleAt=-1000;
+function spark(stage,progress,burst=false){
+ if(!stage||reduced.matches)return;
+ const n=burst?13:3;
+ const wrap=document.createElement('span');wrap.className='tear-sparks';wrap.setAttribute('aria-hidden','true');
+ const pouch=$('pouch');wrap.style.left=(pouch.offsetLeft+pouch.offsetWidth*Math.min(.99,progress))+'px';
+ wrap.style.top=(pouch.offsetTop+pouch.offsetHeight*.13)+'px';
+ for(let i=0;i<n;i++){const p=document.createElement('i'),a=Math.random()*Math.PI*2,rad=burst?19+Math.random()*53:7+Math.random()*19;p.style.setProperty('--sx',Math.cos(a)*rad+'px');p.style.setProperty('--sy',Math.sin(a)*rad+'px');p.style.setProperty('--sp',(.75+Math.random()*1.5)+'px');wrap.append(p);}
+ stage.append(wrap);setTimeout(()=>wrap.remove(),560);
+}
+function showCut(stage,v,now=performance.now()){
+ cutProgress=Math.max(0,Math.min(1,v));
+ const w=$('pouch')?.getBoundingClientRect().width||234;
+ stage?.style.setProperty('--pull',cutProgress*cutRange(w)+'px');
+ stage?.style.setProperty('--progress',cutProgress);
+ if(cutProgress>0&&now-particleAt>=28){particleAt=now;spark(stage,cutProgress);}
+}
+function openPack(from=cutProgress){
  if(openLock||page!=='home'||dialog.open||!stockFor(data,pack))return;
  const chosen=pack,stage=$('pouch-stage'),pouch=$('pouch');
  openLock=true;phase='opening';
- stage?.classList.remove('dragging'); stage?.classList.add('opening');
+ stage?.classList.remove('dragging','snapping');stage?.classList.add('tearing');
  pouch?.setAttribute('aria-disabled','true');
- const hint=$('pull-hint'); if(hint)hint.textContent='封签已撕开';
+ const hint=$('pull-hint');if(hint)hint.textContent='正在撕开封签';
  msg('正在打开'+packName(data,chosen));
- if(!reduced.matches&&navigator.vibrate&&document.visibilityState==='visible'){try{navigator.vibrate(13);}catch{}}
- setTimeout(()=>{
-  drawIn(data,chosen);save();current=0;fancy=true;openLock=false;phase='';
-  switchPage('draw');app.querySelector('.next')?.focus({preventScroll:true});
-  msg('打开卡包，获得 '+data.last.length+' 张卡。第一张：'+byId[data.last[0].id].name);
- },reduced.matches?0:680);
+ const duration=(reduced.matches?240:760)*(1-from),epoch=performance.now();
+ function pop(){
+  showCut(stage,1);stage?.classList.remove('tearing');stage?.classList.add('opening');spark(stage,.94,true);
+  if(!reduced.matches&&navigator.vibrate)try{navigator.vibrate(16);}catch{}
+  setTimeout(()=>{
+   drawIn(data,chosen);save();current=0;fancy=true;openLock=false;phase='';cutProgress=0;
+   switchPage('draw');app.querySelector('.next')?.focus({preventScroll:true});
+   msg('打开卡包，获得 '+data.last.length+' 张卡。第一张：'+byId[data.last[0].id].name);
+  },reduced.matches?45:470);
+ }
+ function frame(now){
+  const t=duration===0?1:Math.min(1,(now-epoch)/duration);
+  const eased=t<.5?2*t*t:1-2*(1-t)**2;
+  showCut(stage,from+(1-from)*eased,now);
+  if(t>=1)pop();else requestAnimationFrame(frame);
+ }
+ requestAnimationFrame(frame);
 }
 async function shareCard(s){
  const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('species',String(s.id));
@@ -220,6 +259,7 @@ document.addEventListener('click',ev=>{
  if(a==='export'){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='万物图鉴-存档.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);msg('已导出备份');}
  if(a==='import')$('import').click();
 });
+document.addEventListener('error',ev=>{if(ev.target.matches?.('.scene-photo img'))ev.target.hidden=true;},true);
 document.addEventListener('input',ev=>{if(ev.target.id==='search'){query=ev.target.value.trim();$('list').innerHTML=collectionList();}});
 document.addEventListener('change',async ev=>{if(ev.target.id==='kingdom'){kingdom=ev.target.value;$('list').innerHTML=collectionList();}
  if(ev.target.id==='import'&&ev.target.files[0]){try{const file=ev.target.files[0];if(file.size>1e6)throw Error('备份文件太大');const next=checked(JSON.parse(await file.text()));data=next;pack=data.eco.selected;save();render();showModal('<h2>存档已导入</h2><p>当前图鉴已恢复至 '+count()+' 个物种。'+(storageFailed?' 此浏览器无法写入存档，请保留原备份。':'')+'</p>');}catch(e){showModal('<h2>无法导入</h2><p>请检查这是否是本游戏导出的 JSON 备份。原存档未改动。</p>');}ev.target.value='';}
@@ -228,7 +268,7 @@ let start=null,swipe=null;
 app.addEventListener('pointerdown',e=>{
  if(!e.isPrimary||e.button!==0||openLock)return;
  const pouch=e.target.closest('#pouch');
- if(pouch){start={x:e.clientX,y:e.clientY,id:e.pointerId};pouch.setPointerCapture?.(e.pointerId);}
+ if(pouch&&!pouch.disabled){start={x:e.clientX,y:e.clientY,id:e.pointerId};pouch.setPointerCapture?.(e.pointerId);}
  else if(page==='draw'&&e.target.closest('#draw-card')&&!e.target.closest('button'))swipe={x:e.clientX,y:e.clientY,id:e.pointerId};
 });
 app.addEventListener('pointermove',e=>{
@@ -237,18 +277,20 @@ app.addEventListener('pointermove',e=>{
  if(!start.active&&(dx < -7 || Math.abs(dy)>Math.abs(dx)+8)){start.cancel=true;return;}
  if(start.cancel||(!start.active&&dx<7))return;
  start.active=true;phase='drag';
- const stage=$('pouch-stage'), w=$('pouch')?.getBoundingClientRect().width||200;
- const pull=Math.max(0,Math.min(w,dx));
- stage?.classList.add('dragging');stage?.style.setProperty('--pull',pull+'px');stage?.style.setProperty('--progress',Math.min(1,pull/(w*.72)));
+ const stage=$('pouch-stage'),w=$('pouch')?.getBoundingClientRect().width||234;
+ const travel=cutRange(w);
+ stage?.classList.remove('snapping');stage?.classList.add('dragging');showCut(stage,dx/travel);
+ if(dx>=travel-3){blockClickUntil=performance.now()+500;start=null;openPack(cutProgress);}
 });
+
 function endDrag(e,cancel=false){
  if(start&&e.pointerId===start.id){
   const dx=e.clientX-start.x,dy=e.clientY-start.y;
-  const threshold=Math.min(94,($('pouch')?.getBoundingClientRect().width||200)*.43);
+  const threshold=cutRange($('pouch')?.getBoundingClientRect().width||234)-3;
   const completed=!cancel&&!start.cancel&&dx>=threshold&&dx>Math.abs(dy);
   if(start.active||completed||start.cancel)blockClickUntil=performance.now()+330;
-  if(completed)openPack();
-  else {const stage=$('pouch-stage');stage?.classList.remove('dragging');stage?.style.setProperty('--pull','0px');stage?.style.setProperty('--progress','0');phase='';}
+  if(completed)openPack(cutProgress);
+  else {const stage=$('pouch-stage');stage?.classList.add('snapping');stage?.classList.remove('dragging');cutProgress=0;stage?.style.setProperty('--pull','0px');stage?.style.setProperty('--progress','0');phase='';}
   start=null;
  }
  if(swipe&&e.pointerId===swipe.id){const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;if(!cancel&&Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.35){const direction=dx<0?1:-1;slot(current+direction);}swipe=null;}

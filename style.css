@@ -71,3 +71,35 @@ main{padding-bottom:102px}.home{width:min(488px,100%);margin-inline:auto;min-hei
 .radar .stat{position:absolute;z-index:1;background:#fffcf02b;border:0;border-radius:10px;padding:3px 4px;font-size:11px;line-height:1.35;color:#584f48;min-width:40px;min-height:28px}
 .radar .stat b{color:#272132;white-space:nowrap}.stat-0{left:50%;top:-6px;transform:translateX(-50%)}.stat-1{right:1%;top:27%}.stat-2{right:1%;top:63%}.stat-3{left:50%;bottom:-7px;transform:translateX(-50%)}.stat-4{left:1%;top:63%}.stat-5{left:1%;top:27%}
 .card-class summary{margin:8px 0 4px;cursor:pointer;font-size:13px;color:#66542e;font-weight:700;padding:3px 0}
+
+/* Museum photographs and a dedicated seal/reveal state machine. */
+.scene-photo{isolation:isolate;background:linear-gradient(150deg,#2b3a48,#1c2439)}
+.scene-photo img{inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 44%;z-index:1}
+.scene-photo img[hidden]{display:none}.scene-fallback{position:absolute;inset:0;display:grid;place-items:center;color:#eadba2;font-size:1.7rem}.scene-photo::after{content:"";position:absolute;inset:0;z-index:2;background:linear-gradient(0deg,#0d102699 0,transparent 27%);pointer-events:none}
+.scene-photo .specnum,.photo-mark{z-index:3}.photo-mark{position:absolute;bottom:7px;right:7px;padding:2px 5px;border:1px solid #ffffff72;border-radius:7px;background:#10152574;color:#fff;font-size:10px;letter-spacing:.08em}.mini .photo-mark{display:none}
+.photo-credit{font-size:11px;color:#716654;margin:9px 0 0;line-height:1.4;overflow-wrap:anywhere}.photo-credit a{color:#574578}.photo-credit span{color:#73695e}
+.pouch-area:not(.dragging):not(.tearing):not(.opening) .pouch:not(:disabled){animation:foil-hover 5.2s ease-in-out infinite}
+@keyframes foil-hover{0%,100%{translate:0 0}50%{translate:0 -8px}}
+.pouch .tear-cap{height:13%;transform-origin:10% 82%}.pouch .tear-track{top:calc(13% - 2px)}
+.pouch-area.tearing .tear-track,.pouch-area.dragging .tear-track,.pouch-area.snapping .tear-track{opacity:1}
+.pouch-area.tearing .tear-cap,.pouch-area.dragging .tear-cap,.pouch-area.snapping .tear-cap{transform:translateX(calc(var(--pull)*.24)) translateY(calc(var(--progress)*-15px)) rotate(calc(var(--progress)*-11deg));opacity:calc(1 - var(--progress)*.46)}
+.pouch-area.tearing .pouch{transform:rotate(calc(var(--progress)*2deg))}
+.pouch-area.tearing .seal{transition:none;transform:translate(calc(var(--pull)*.36),calc(var(--progress)*-8px))}
+.pouch-area.snapping .tear-cap{transition:transform 280ms cubic-bezier(.23,1.35,.42,1),opacity 190ms}.pouch-area.snapping .tear-track span{transition:transform 280ms cubic-bezier(.23,1.35,.42,1)}
+.pouch-area.opening .pouch{animation:foil-fall .47s cubic-bezier(.38,.09,.59,1) both}
+.pouch-area.opening .tear-cap{animation:foil-out .32s ease-out both}
+.pouch-area.opening .tear-track{opacity:1}.pouch-area.opening .tear-track span{animation:none;transform:scaleX(1)}
+.pouch-area.opening .pop-card{z-index:3;animation:foil-back-shown .45s ease-out both;background:repeating-linear-gradient(45deg,#e8d18c12 0 1px,transparent 1px 6px),linear-gradient(155deg,#3e3059,#23204b);color:#dcbe7c;border-color:#997d58}
+@keyframes foil-fall{0%{opacity:1;transform:rotate(2deg)}100%{opacity:0;transform:translateY(110px) rotate(8deg) scale(.82)}}
+@keyframes foil-out{from{transform:translate(40px,-15px) rotate(-11deg);opacity:.65}to{transform:translate(144px,-59px) rotate(-35deg);opacity:0}}
+@keyframes foil-back-shown{0%{opacity:0;transform:translateY(16px) rotate(-10deg) scale(.82)}45%{opacity:.94}100%{opacity:0;transform:translateY(-69px) rotate(-6deg) scale(1.02)}}
+.tear-sparks{position:absolute;z-index:8;pointer-events:none}
+.tear-sparks i{position:absolute;background:#f1d99a;box-shadow:0 0 6px #fff4bf;width:var(--sp);height:var(--sp);border-radius:40%;animation:spark-out .5s cubic-bezier(.25,.79,.53,1) both}
+@keyframes spark-out{from{transform:translate(0,0) scale(1.8);opacity:1}to{transform:translate(var(--sx),var(--sy)) scale(.2);opacity:0}}
+.draw.from-pack{perspective:950px}
+.draw.from-pack .draw-card{position:relative;transform-style:preserve-3d;animation:atlas-flip 1.05s cubic-bezier(.2,.75,.2,1) both}
+.draw.from-pack .draw-card .card{backface-visibility:hidden;transform:translateZ(.2px)}
+.draw.from-pack .draw-card::before{content:"✦";position:absolute;inset:0;display:grid;place-items:center;border:2px solid #b3935e;border-radius:13px;background:radial-gradient(ellipse at 50% 42%,#564176,#211a3b 71%);color:#ecd69a;font-size:58px;box-shadow:inset 0 0 0 8px #a38b635e,0 6px 12px #20173352;transform:rotateY(180deg);backface-visibility:hidden}
+.draw.from-pack.reveal-SSR .draw-card{animation-duration:1.25s}.draw.from-pack.reveal-UR .draw-card{animation-duration:1.48s}
+@keyframes atlas-flip{0%{opacity:0;transform:translateY(78px) rotateY(180deg) rotateZ(-9deg) scale(.65)}36%{opacity:1;transform:translateY(-10px) rotateY(161deg) rotateZ(-4deg) scale(.97)}67%{opacity:1;transform:translateY(-7px) rotateY(-17deg) scale(1.02)}100%{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.pouch-area:not(.dragging):not(.tearing):not(.opening) .pouch:not(:disabled),.draw.from-pack .draw-card{animation:none}.draw.from-pack .draw-card::before{display:none}.tear-sparks{display:none}}
