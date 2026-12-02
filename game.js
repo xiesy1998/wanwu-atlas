@@ -1,0 +1,141 @@
+'use strict';
+const $=id=>document.getElementById(id), KEY='wanwu-atlas-v1', RANK=['界','门','纲','目','科','属','种'], TIER=['N','R','SR','SSR','UR'], cost=12;
+const byId=Object.fromEntries(SPECIES.map(s=>[s.id,s])), pools=Object.fromEntries(PACKS.map(p=>[p.id,SPECIES.filter(s=>s.packs.includes(p.id))]));
+const fresh=()=>({v:1,opened:0,notes:0,bonus:0,stock:{forest:10,water:10,coast:10},cards:{},claimed:[],task:false,last:[]});
+const int=(v,max=1000000)=>Number.isInteger(v)&&v>=0&&v<=max;
+function checked(o){
+ if(!o||o.v!==1||!int(o.opened)||!int(o.notes)||!int(o.bonus)||!o.stock||!PACKS.every(p=>int(o.stock[p.id]))||!o.cards||typeof o.cards!=='object'||Array.isArray(o.cards)||!Array.isArray(o.claimed)||typeof o.task!=='boolean'||!Array.isArray(o.last))throw Error('存档格式不正确');
+ const clean=fresh(); Object.assign(clean,{opened:o.opened,notes:o.notes,bonus:o.bonus,task:o.task});
+ for(const p of PACKS)clean.stock[p.id]=o.stock[p.id];
+ for(const [id,c] of Object.entries(o.cards)){if(!Object.hasOwn(byId,id)||!c||!int(c.n)||c.n<1||!Array.isArray(c.t)||!c.t.length||c.t.some(t=>!TIER.includes(t))||typeof c.f!=='boolean')throw Error('发现不支持的卡片记录');clean.cards[id]={n:c.n,t:[...new Set(c.t)],f:c.f};}
+ clean.claimed=[...new Set(o.claimed.filter(id=>SETS.some(a=>a[0]===id)))];
+ clean.last=o.last.filter(c=>c&&byId[c.id]&&clean.cards[c.id]?.t.includes(c.t)&&typeof c.isNew==='boolean').slice(0,3).map(({id,t,isNew})=>({id,t,isNew}));return clean;
+}
+function pickTier(r){return r<.01?'UR':r<.04?'SSR':r<.14?'SR':r<.4?'R':'N';}
+function drawIn(state,pack,rng=Math.random){
+ if(!Object.hasOwn(pools,pack))throw Error('没有此卡包');
+ if(state.bonus){state.bonus--;}else if(state.stock[pack])state.stock[pack]--;
+ const pool=pools[pack].slice();state.last=[];
+ for(let i=0;i<3;i++){const sp=pool.splice(Math.min(pool.length-1,Math.floor(rng()*pool.length)),1)[0];const t=pickTier(rng());const old=state.cards[sp.id];if(old){old.n++;if(!old.t.includes(t))old.t.push(t);state.notes++;}else{state.cards[sp.id]={n:1,t:[t],f:false};}state.last.push({id:sp.id,t,isNew:!old});}
+ state.opened++;return state.last;
+}
+function sameFamilyOtherGenus(a,b){return a&&b&&a.id!==b.id&&a.path.slice(0,5).every((v,i)=>v===b.path[i])&&a.path[5]!==b.path[5];}
+if(typeof module!=='undefined') module.exports={fresh,checked,pickTier,drawIn,sameFamilyOtherGenus,pools};
+if(typeof document!=='undefined') boot();
+function boot(){
+let data=fresh(),storageFailed=false;
+try{const v=localStorage.getItem(KEY);if(v)data=checked(JSON.parse(v));}catch{storageFailed=true;}
+let page='home',pack='forest',current=0,mode='grid',filter='all',query='',kingdom='',tier='',drag=false,openLock=false;
+const status=$('status'),app=$('app'),dialog=$('modal');
+const msg=s=>{status.textContent=s;};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data));storageFailed=false;}catch{storageFailed=true;msg('无法写入浏览器存档，请导出备份。');}}
+const owned=s=>!!data.cards[s.id], count=()=>Object.keys(data.cards).length, best=s=>[...data.cards[s.id].t].sort((a,b)=>TIER.indexOf(b)-TIER.indexOf(a))[0];
+const esc=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[x]);
+const badge=t=>'<span class="badge '+t+'">'+t+'</span>';
+const btn=(label,act,cls='light-button',extras='')=>'<button type="button" class="'+cls+'" data-act="'+act+'" '+extras+'>'+label+'</button>';
+function packArt(p){
+ const gs=Array.from({length:115},(_,i)=>'<circle cx="'+((i*161+31)%229)+'" cy="'+((i*i*47+101*i+23)%329)+'" r="'+(i%14===0?1.6:.43+(i%5)*.1)+'" opacity="'+(.12+i%7*.09)+'"/>').join('');
+ const twinkle=Array.from({length:6},(_,i)=>'<path transform="translate('+((67+i*39)%213+9)+' '+((49+i*63)%310+11)+')" d="M0 -6 1.4 -1.4 6 0 1.4 1.4 0 6 -1.4 1.4 -6 0 -1.4 -1.4Z" opacity="'+(.4+(i%3)*.24)+'"/>').join('');
+ const shape=p.id==='forest'?'M33 9 17 30h8L11 46h15L9 60h20v11h8V60h20L40 46h14L41 30h8z M64 24 53 42h7L49 55h12v11h6V55h12L68 42h7z':p.id==='water'?'M12 47q12-10 24 0t24 0t20 0v8q-10-7-20 1t-24 0t-24 0z M12 63q12-10 24 0t24 0t20 0v8q-10-7-20 1t-24 0t-24 0z M45 12q-22 23-12 29t15-6q4-8-3-23z':'M9 49q13-16 28-7l12-22 19 2 16 31v15H9z M11 70q14-8 28 0t28 0 18-1v8H11z';
+ return '<svg aria-hidden="true" class="stars" viewBox="0 0 234 336" fill="#e6edf9">'+gs+twinkle+'</svg><span class="label-light">3 张卡</span><svg class="orb" aria-hidden="true" viewBox="0 0 92 92"><defs><radialGradient id="planet" cx=".31" cy=".23" r=".78"><stop stop-color="#bee9e9"/><stop offset=".41" stop-color="'+p.colors[2]+'"/><stop offset="1" stop-color="#1c234c"/></radialGradient><clipPath id="disc"><circle cx="46" cy="46" r="36"/></clipPath></defs><circle cx="46" cy="46" r="42" fill="#b6e7f31a"/><circle cx="46" cy="46" r="36" fill="url(#planet)" stroke="#9bc6d38c"/><path clip-path="url(#disc)" fill="#d3e4a0" opacity=".83" d="'+shape+'"/><ellipse cx="46" cy="46" rx="39" ry="12" transform="rotate(-27 46 46)" fill="none" stroke="#c8d9e77a"/></svg><span class="packname">'+p.name+'</span><span class="odds">'+TIER.map(badge).join('')+'</span>';
+}
+const silhouettes={
+mammal:'M8 18h8v-3h19v2h7v-6h3V8h3v4h5v4h3v8h-8v3h-4v11h-5V26H23v12h-5V27h-6v-4H8v-3H3v-4h5z',bird:'M12 23h8l-10-9h8l16 8 5-5 2-8h8v4h7l4 3h-8v8h-6l-4 8H23v-3H12z',bug:'M28 21 13 9 6 12v11l11 6-7 5 2 6 16-6 6-5h4l6 5 16 6 2-6-7-5 11-6V12l-7-3-15 12-6 4-2-7-2 7z',plant:'M34 7h4v32h-4z M33 27 21 23l-8-11 11 2 9 7z M39 20l9-9 12-2-7 11-14 6z M32 33l-14-3-7-8 13 2 9 4z M40 33l11-9 10 1-6 8-15 4z',flower:'M20 34h31l-2 4H22z M34 34V23h4v11z M13 12l11 3 5 6L35 6l6 15 7-6 12-3-5 14-11 6H28l-11-6z',fungus:'M27 23h17v15H27z M8 22v-5h5v-6h9V7h26v4h10v6h5v5H8z',frog:'M15 28v-6h7v-8h7v4h14v-4h7v8h7v6h6v6H48l-4 4H26l-4-4H9v-6z',fish:'M12 23 6 15h-2v18h3l7-7h5l7 5h21l13-8-13-8H30l-6-4v6h-4z',shrimp:'M10 16h8l4-7h18l10 6v12l-7 8H28v-8h12v-8h-9v5h-9l-6-4h-6z M25 33h13v5H26z',shell:'M21 35v-3h-7V18h4v-6h7V8h18v4h7v6h5v14h-7v4H21z',turtle:'M15 23h7v-7h23v5h7v-5h10v8h-8l-5 6v7h-7v-6H25v6h-7v-8h-7V23z',octopus:'M22 26v-9l7-8h15l7 8v9h7v4h5v6h-8v-5h-8v7h-5v-6h-9v6h-6v-8h-7v4h-9v-5h7z',star:'M35 5h5l5 11 16 1 2 5-13 7 3 14h-6l-10-9-11 9h-6l3-14-13-7 2-5 16-1z',jelly:'M12 22v-6h5v-5h8V7h23v4h8v5h5v6H12z M20 23h4v13h-4zm9 0h4v16h-4zm10 0h4v16h-4zm10 0h4v13h-4z',crab:'M5 13h5v5h7v-5h5v9h5v-7h20v7h5v-9h5v5h7v-5h5v11h-8v5h-8v6h-6v-5H27v5h-6v-6h-8v-5H5z'};
+function scene(s){
+ const kind=s.packs[0], forest=kind==='forest', water=kind==='water';
+ const pal=forest?['#727976','#4d6457','#697059','#869075','#b1a17d']:water?['#577688','#557b77','#446b68','#7e9a7f','#90ac9a']:['#6c7c92','#527c8d','#355d76','#74a2a8','#c2a780'];
+ const seed=s.id*181;
+ let p='<path fill="'+pal[0]+'" d="M0 0h160v84H0z"/><path fill="'+pal[1]+'" d="M0 34h32v-5h21v7h25v-5h22v5h29v-8h31v56H0z"/><path fill="'+pal[2]+'" d="M0 56h19v-6h21v5h33v-4h23v5h34v-6h30v34H0z"/>';
+ for(let i=0;i<140;i++){const x=(seed+i*47+i*i*13)%160,y=(seed+i*31+i*i*7)%84;const z=(i+s.id)%9;p+='<rect x="'+x+'" y="'+y+'" width="'+(2+z%4)+'" height="'+(1+z%3)+'" fill="'+pal[i%5]+'" opacity=".45"/>';}
+ for(let i=0;i<5;i++){const x=(seed+i*37)%154,y=21+(seed+i*23)%47;p+=forest?'<path fill="#3f5748" d="M'+x+' '+y+'h6v4h3v6h-3v7h-2v-7h-6v-5h2z"/>':'<path fill="'+pal[4]+'" opacity=".68" d="M'+x+' '+y+'h9v1h-9z"/>';}
+ const colors=['#d0995e','#e3c279','#b88964','#d9d2b2','#b3a488','#ad8870','#8c7e63','#d9d8c1','#b16a4f','#a3a596','#90abb7','#645f60','#e1bd67','#e4ca82','#8aa460','#91a970','#769762','#9da26b','#d87353','#a86a4d','#8c9b55','#b3a757','#7e924f','#d0b179','#dc9a6a','#a79b7c','#fff0cd','#e7d0ed','#eda9ba','#eadb93','#d6a96a','#83b7ba','#d67f69','#b3a583','#b7c2a3','#b0a58f','#98884d','#aa8f70','#83885b','#b88a66','#8eaa76','#b5a077','#b9a372','#b58b80','#c38f80','#9997a5','#9fa6a5','#df9e8e','#ca845f','#e0c9dd','#dadfe2','#c4c5d2','#8cab68','#a9b86d','#7895a0','#7baaca','#b5af8f','#c0a17b','#91af69','#bac979'];
+ const d=silhouettes[s.art],c=colors[s.id-1];
+ p+='<ellipse cx="82" cy="64" rx="37" ry="5" fill="#232b3d" opacity=".38"/><path transform="translate(47 24)" d="'+d+'" fill="'+c+'" stroke="#343342" stroke-width="1.6" stroke-linejoin="round"/>';
+ if(s.art==='mammal'){p+='<rect x="95" y="41" width="2" height="2" fill="#271e24"/>';if(s.id===1||s.id===3)p+='<path d="M64 43h4v9h-3v-5h-1z M74 41h3v10h-3z M83 42h3v9h-3z" fill="#483645"/>';if(s.id===8)p+='<path d="M65 49h8v11h-6z M87 46h6v13h-6z M94 37h5v6h-5z" fill="#4a4a53"/>';}
+ if(s.art==='fish')p+='<rect x="96" y="44" width="2" height="2" fill="#282134"/>';
+ if(s.id===19)p+='<path d="M67 41h4v2h-4z M78 36h3v2h-3z M88 41h5v2h-5z M99 40h3v3h-3z" fill="#f6dcb6"/>';
+ return '<div class="scene"><svg aria-hidden="true" viewBox="0 0 160 84" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges">'+p+'</svg><span class="specnum">NO. '+String(s.id).padStart(3,'0')+'</span></div>';
+}
+const countPath=(s,i)=>{const same=SPECIES.filter(v=>v.path.slice(0,i+1).every((p,j)=>p===s.path[j]));return same.filter(owned).length+'/'+same.length;};
+function card(s,t,isNew=false){
+ return '<article class="card '+t+'">'+scene(s)+'<div class="card-info"><div class="namebar">'+badge(t)+'<h2>'+s.name+'</h2>'+btn(data.cards[s.id]?.f?'♥':'♡','fav:'+s.id,'', 'aria-label="'+(data.cards[s.id]?.f?'取消收藏':'收藏')+'" aria-pressed="'+!!data.cards[s.id]?.f+'"')+'</div><p class="scientific"><i>'+s.sci+'</i></p><hr class="rule"><dl class="tree">'+s.path.map((label,i)=>'<dt>'+RANK[i]+'</dt><dd style="--i:'+i+'">'+label+'<b>'+countPath(s,i)+'</b></dd>').join('')+'</dl><hr class="rule"><p class="fact">'+s.fact+'</p><p class="meta">'+(isNew?'✦ 新发现 · ':'')+'本季图鉴 · '+(t==='N'?'基础卡面':t+' 特别卡面')+'</p></div></article>';
+}
+function nav(){
+ $('dock').className='dock';
+ $('dock').innerHTML=[['home','⌂','开包'],['collection','▤','图鉴'],['tasks','♜','任务'],['settings','⚙','存档']].map(([id,icon,label])=>btn('<b aria-hidden="true">'+icon+'</b>'+label,'go:'+id,'',page===id?'aria-current="page"':'')).join('')+'<span class="score">✦ '+data.notes+'</span>';
+}
+function home(){
+ const p=PACKS.find(x=>x.id===pack);
+ return '<section class="home"><header class="heading"><h1><span>万物</span>图鉴</h1><p>拆开自然的封签，点亮生命树</p></header><div class="stage"><div class="pouch-area"><span class="seal" aria-hidden="true">✧</span>'+btn(packArt(p),'open','pouch','id="pouch" aria-label="打开'+p.name+'" style="--pack-a:'+p.colors[0]+';--pack-b:'+p.colors[1]+'"')+'<span class="counter">'+(data.bonus?'礼物 ×'+data.bonus:data.stock[p.id]>0?'×'+data.stock[p.id]:'免费')+'</span></div><div class="switches" aria-label="选择卡包">'+PACKS.map(x=>btn(x.name,'pack:'+x.id,'chip','aria-pressed="'+(pack===x.id)+'"')).join('')+'</div><p class="hint">点击卡包，或向右拖动封签</p><div class="row">'+btn('查看卡池','pool','small')+btn('概率','odds','small')+(data.last.length?btn('上一次开包','recent','small'):'')+'</div><p class="meta">开包 '+data.opened+' 次 · 发现 '+count()+' / '+SPECIES.length+' 种</p></div></section>';
+}
+function displayDraw(){
+ const hit=data.last[current];if(!hit)return home();
+ const s=byId[hit.id]; return '<section class="draw" aria-label="本次开包"><div class="draw-head">'+btn('返回开包','go:home')+'<span class="meta">本包 '+(current+1)+' / '+data.last.length+'</span>'+btn('图鉴','go:collection')+'</div>'+card(s,hit.t,hit.isNew)+'<div class="dots" aria-label="本包卡片">'+data.last.map((v,i)=>btn(String(i+1),'slot:'+i,'','aria-label="第 '+(i+1)+' 张卡" aria-current="'+(current===i)+'"')).join('')+'</div>'+btn('<i>✦</i>'+(current<data.last.length-1?'下一张':'下一包')+'<b aria-hidden="true">➜</b>','next','next')+'</section>';
+}
+function tile(s){
+ const c=data.cards[s.id];
+ return btn((c?scene(s):'<span class="unknown">?</span>')+'<strong>'+s.name+'</strong><small>'+(c?best(s)+' · ×'+c.n:'未收录 · '+PACKS.find(p=>p.id===s.packs[0]).name.replace('观察包',''))+'</small>','show:'+s.id,'tile'+(c?'':' lock'));
+}
+function listed(){
+ return SPECIES.filter(s=>(filter==='all'||(filter==='owned'&&owned(s))||(filter==='favorite'&&data.cards[s.id]?.f)||(filter==='missing'&&!owned(s)))&&(!kingdom||s.path[0]===kingdom)&&(!tier||data.cards[s.id]?.t.includes(tier))&&(!query||[s.name,s.sci,...s.path].some(v=>v.toLowerCase().includes(query.toLowerCase()))));
+}
+function treeView(list,depth=0){
+ if(depth===6)return '<div class="grid">'+list.map(tile).join('')+'</div>';
+ const groups=Map.groupBy?Map.groupBy(list,s=>s.path[depth]):list.reduce((m,s)=>(m.set(s.path[depth],[...(m.get(s.path[depth])||[]),s]),m),new Map());
+ return [...groups].map(([key,sp])=>'<details class="accord" '+(depth===0?'open':'')+'><summary>'+RANK[depth]+' · '+key+'<span>'+sp.filter(owned).length+'/'+sp.length+'</span></summary>'+treeView(sp,depth+1)+'</details>').join('');
+}
+function collectionList(){const list=listed();return !list.length?'<p class="empty">这里还没有符合条件的物种。</p>':mode==='tree'?treeView(list):'<div class="grid">'+list.map(tile).join('')+'</div>';}
+function collection(){
+ return '<section class="panel"><h1>图鉴</h1><p class="meta">本季收录 '+count()+' / '+SPECIES.length+' 种 · 分母为游戏卡池</p><div class="filter">'+[['all','全部'],['owned','已收录'],['favorite','已收藏'],['missing','未收录']].map(([key,v])=>btn(v,'filter:'+key,'chip','aria-pressed="'+(key===filter)+'"')).join('')+'</div><div class="filter" aria-label="卡面稀有度">'+['',...TIER].map(t=>btn(t?badge(t):'不限','tier:'+t,'chip','aria-pressed="'+(t===tier)+'"')).join('')+'</div><div class="filter"><input id="search" type="search" placeholder="搜索物种、学名或分类" aria-label="搜索图鉴" value="'+esc(query)+'"><select id="kingdom" class="task-select" aria-label="界"><option value="">全部三界</option>'+K.map(k=>'<option '+(k===kingdom?'selected ':'')+'value="'+k+'">'+k+'</option>').join('')+'</select></div><div class="filter">'+btn('卡片','mode:grid','chip','aria-pressed="'+(mode==='grid')+'"')+btn('生命树','mode:tree','chip','aria-pressed="'+(mode==='tree')+'"')+'</div><div id="list">'+collectionList()+'</div></section>';
+}
+function tasks(){
+ const options='<option value="">选择物种</option>'+SPECIES.filter(owned).map(s=>'<option value="'+s.id+'">'+s.name+'</option>').join('');
+ return '<section class="panel"><h1>任务</h1><p class="meta">集套组、拿奖励、再开一包。</p>'+SETS.map(([id,name,ids])=>{const n=ids.filter(i=>data.cards[i]).length;const got=data.claimed.includes(id);return '<article class="award"><h2>♜ '+name+' · '+n+'/'+ids.length+'</h2><p>'+ids.map(id=>(data.cards[id]?'✓ ':'○ ')+byId[id].name).join('　')+'</p><progress value="'+n+'" max="'+ids.length+'" aria-label="'+name+'进度"></progress><div class="row">'+btn(got?'已领取':'领取额外卡包','claim:'+id,'light-button',n<ids.length||got?'disabled':'')+'</div></article>';}).join('')+'<article class="award"><h2>亲缘挑战</h2><p>找出两张同科、不同属的已收录物种。</p>'+(data.task?'<p>✓ 已完成 · 奖励已领取</p>':'<div class="row"><select class="task-select" id="relation1" aria-label="第一张">'+options+'</select><select class="task-select" id="relation2" aria-label="第二张">'+options+'</select>'+btn('检验组合','relation')+'</div><p id="taskfeedback" role="status"></p>')+'</article></section>';
+}
+function settings(){
+ return '<section class="panel"><h1>存档</h1><p class="meta">当前浏览器保存 · 不登录、不上传游戏进度</p><article class="award"><h2>观察记录</h2><p>开包 '+data.opened+' 次 · 发现 '+count()+' 种 · 观察笔记 '+data.notes+' · 额外卡包 '+data.bonus+'</p><p>清除浏览器数据或换设备前，先导出备份；导入会替换当前进度。</p><div class="row">'+btn('导出备份','export')+btn('导入备份','import')+'<input id="import" type="file" accept=".json,application/json" hidden></div></article><article class="award"><h2>关于万物图鉴</h2><p>本游戏使用原创代码与像素示意图。卡片按界、门、纲、目、科、属、种归类；卡包名表示观察场景，不保证其中每个物种都专属于该环境。</p><p>分类参考 <a href="https://www.gbif.org/" target="_blank" rel="noopener">GBIF</a>，不作为鉴定、食用或饲养指南。</p></article></section>';
+}
+function render(){
+ app.innerHTML=(storageFailed?'<p class="note" role="alert">浏览器存档暂不可用，请在「存档」页导出备份。</p>':'')+({home,draw:displayDraw,collection,tasks,settings}[page]||home)();
+ nav();
+}
+function switchPage(to){page=to;render();window.scrollTo(0,0);}
+function showModal(html,kind=''){dialog.dataset.kind=kind;dialog.innerHTML='<form method="dialog"><button class="light-button close" aria-label="关闭">关闭</button></form>'+html;if(!dialog.open)dialog.showModal();}
+function details(id){const s=byId[id];if(!s)return;const c=data.cards[id];showModal(c?card(s,best(s)):'<h2>'+s.name+'</h2><p><i>'+s.sci+'</i></p><p>出现于：'+s.packs.map(k=>PACKS.find(p=>p.id===k).name).join('、')+'</p><p>可用 '+cost+' 枚观察笔记补录此物种。</p>'+btn('用笔记补录','redeem:'+id,'light-button',data.notes<cost?'disabled':''),'detail:'+id);}
+function openPack(){
+ if(openLock)return;openLock=true;const pouch=$('pouch');
+ if(pouch&&!matchMedia('(prefers-reduced-motion: reduce)').matches){pouch.animate([{transform:'rotate(0)'},{transform:'rotate(3deg) scale(.98)'},{transform:'rotate(-4deg) scale(.92)',opacity:.15}],{duration:240,fill:'both'});}
+ setTimeout(()=>{drawIn(data,pack);save();current=0;switchPage('draw');msg('打开卡包，获得三张卡。第一张：'+byId[data.last[0].id].name);openLock=false;},pouch?235:0);
+}
+document.addEventListener('click',ev=>{
+ const el=ev.target.closest('[data-act]');if(!el||el.disabled)return;
+ const [a,v]=el.dataset.act.split(':');
+ if(a==='go')switchPage(v);
+ if(a==='pack'){pack=v;render();}
+ if(a==='open')openPack();
+ if(a==='recent'){current=0;switchPage('draw');}
+ if(a==='slot'){current=Number(v);render();msg(byId[data.last[current].id].name);}
+ if(a==='next'){if(current<data.last.length-1){current++;render();msg(byId[data.last[current].id].name);app.querySelector('.next')?.focus({preventScroll:true});}else openPack();}
+ if(a==='mode'){mode=v;render();}
+ if(a==='filter'){filter=v;render();}
+ if(a==='tier'){tier=v;render();}
+ if(a==='show')details(Number(v));
+ if(a==='fav'&&data.cards[v]){data.cards[v].f=!data.cards[v].f;save();render();if(dialog.open)details(Number(v));msg(data.cards[v].f?'已收藏':'已取消收藏');}
+ if(a==='pool'){const p=PACKS.find(x=>x.id===pack);showModal('<h2>'+p.name+'</h2><p>'+p.desc+' · '+pools[pack].length+' 种</p><div class="grid">'+pools[pack].map(tile).join('')+'</div>','pool');}
+ if(a==='odds'){showModal('<h2>开包概率</h2><p>每包均匀抽取 3 个不同物种；卡面独立抽取。不同包之间可抽到重复物种。</p><p>'+TIER.map((t,i)=>badge(t)+' '+[60,26,10,3,1][i]+'%').join('　')+'</p><p>重复物种得 1 枚笔记；12 枚可指定补录一张基础卡。初始包用完后仍可免费开包。</p>');}
+ if(a==='redeem'&&byId[v]&&!data.cards[v]&&data.notes>=cost){data.notes-=cost;data.cards[v]={n:1,t:['N'],f:false};save();render();details(Number(v));msg('已补录 '+byId[v].name);}
+ if(a==='claim'){const set=SETS.find(x=>x[0]===v);if(set&&set[2].every(id=>data.cards[id])&&!data.claimed.includes(v)){data.claimed.push(v);data.bonus++;save();render();msg('已领取额外卡包');}}
+ if(a==='relation'){const s=byId[$('relation1').value],t=byId[$('relation2').value];if(!data.task&&s&&t&&owned(s)&&owned(t)&&sameFamilyOtherGenus(s,t)){data.task=true;data.bonus++;save();render();msg('亲缘挑战完成');}else $('taskfeedback').textContent='还差一点：试试同一个科、两个不同属的卡。';}
+ if(a==='export'){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='万物图鉴-存档.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);msg('已导出备份');}
+ if(a==='import')$('import').click();
+});
+document.addEventListener('input',ev=>{if(ev.target.id==='search'){query=ev.target.value.trim();$('list').innerHTML=collectionList();}});
+document.addEventListener('change',async ev=>{if(ev.target.id==='kingdom'){kingdom=ev.target.value;$('list').innerHTML=collectionList();}
+ if(ev.target.id==='import'&&ev.target.files[0]){try{const file=ev.target.files[0];if(file.size>1e6)throw Error('备份文件太大');const next=checked(JSON.parse(await file.text()));data=next;save();render();showModal('<h2>存档已导入</h2><p>当前图鉴已恢复至 '+count()+' 个物种。'+(storageFailed?' 此浏览器无法写入存档，请保留原备份。':'')+'</p>');}catch(e){showModal('<h2>无法导入</h2><p>请检查这是否是本游戏导出的 JSON 备份。原存档未改动。</p>');}ev.target.value='';}
+});
+let start=null;
+app.addEventListener('pointerdown',e=>{const pouch=e.target.closest('#pouch');if(pouch){start=e.clientX;drag=false;pouch.setPointerCapture?.(e.pointerId);}});
+app.addEventListener('pointerup',e=>{if(start!==null&&e.clientX-start>45){drag=true;openPack();}start=null;});
+app.addEventListener('pointercancel',()=>{start=null;});
+render();
+}
