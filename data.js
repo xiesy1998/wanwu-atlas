@@ -1,7 +1,9 @@
 const PACKS=[
 {id:'forest',name:'林地观察包',icon:'♠',en:'WOODLAND',desc:'树冠、苔藓与林间足迹',colors:['#41346c','#1b203f','#698662']},
 {id:'water',name:'淡水观察包',icon:'≈',en:'FRESHWATER',desc:'池塘的涟漪与水下世界',colors:['#333777','#142343','#4c9caa']},
-{id:'coast',name:'海岸观察包',icon:'◈',en:'COASTLINE',desc:'岩岸、潮池与海风',colors:['#413266','#182344','#829aaa']}];
+{id:'coast',name:'海岸观察包',icon:'◈',en:'COASTLINE',desc:'岩岸、潮池与海风',colors:['#413266','#182344','#829aaa']},
+{id:'meadow',name:'草地观察包',icon:'✿',en:'MEADOW',desc:'草甸、花丛与旷野',colors:['#695073','#252041','#b6a865']},
+{id:'deep',name:'外海观察包',icon:'✦',en:'OPEN OCEAN',desc:'从开阔水域到深海暗处',colors:['#2c497a','#11172f','#769cbd']}];
 const K=['动物界','植物界','真菌界'];
 const GROUPS=[
 [0,'脊索动物门|哺乳纲|食肉目|猫科','mammal'],

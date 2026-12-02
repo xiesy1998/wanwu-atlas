@@ -1,12 +1,14 @@
 'use strict';
 const $=id=>document.getElementById(id), KEY='wanwu-atlas-v1', RANK=['界','门','纲','目','科','属','种'], TIER=['N','R','SR','SSR','UR'], cost=12;
+if(typeof EXTRA_SPECIES!=='undefined')SPECIES.push(...EXTRA_SPECIES);
+if(typeof EXTRASETS!=='undefined')SETS.push(...EXTRASETS);
 const byId=Object.fromEntries(SPECIES.map(s=>[s.id,s])), pools=Object.fromEntries(PACKS.map(p=>[p.id,SPECIES.filter(s=>s.packs.includes(p.id))]));
-const fresh=()=>({v:1,opened:0,notes:0,bonus:0,stock:{forest:10,water:10,coast:10},cards:{},claimed:[],task:false,last:[]});
+const fresh=()=>({v:1,opened:0,notes:0,bonus:0,stock:Object.fromEntries(PACKS.map(p=>[p.id,10])),cards:{},claimed:[],task:false,last:[]});
 const int=(v,max=1000000)=>Number.isInteger(v)&&v>=0&&v<=max;
 function checked(o){
- if(!o||o.v!==1||!int(o.opened)||!int(o.notes)||!int(o.bonus)||!o.stock||!PACKS.every(p=>int(o.stock[p.id]))||!o.cards||typeof o.cards!=='object'||Array.isArray(o.cards)||!Array.isArray(o.claimed)||typeof o.task!=='boolean'||!Array.isArray(o.last))throw Error('存档格式不正确');
+ if(!o||o.v!==1||!int(o.opened)||!int(o.notes)||!int(o.bonus)||!o.stock||!['forest','water','coast'].every(id=>int(o.stock[id]))||!PACKS.every(p=>!Object.hasOwn(o.stock,p.id)||int(o.stock[p.id]))||!o.cards||typeof o.cards!=='object'||Array.isArray(o.cards)||!Array.isArray(o.claimed)||typeof o.task!=='boolean'||!Array.isArray(o.last))throw Error('存档格式不正确');
  const clean=fresh(); Object.assign(clean,{opened:o.opened,notes:o.notes,bonus:o.bonus,task:o.task});
- for(const p of PACKS)clean.stock[p.id]=o.stock[p.id];
+ for(const p of PACKS)clean.stock[p.id]=o.stock[p.id]??10;
  for(const [id,c] of Object.entries(o.cards)){if(!Object.hasOwn(byId,id)||!c||!int(c.n)||c.n<1||!Array.isArray(c.t)||!c.t.length||c.t.some(t=>!TIER.includes(t))||typeof c.f!=='boolean')throw Error('发现不支持的卡片记录');clean.cards[id]={n:c.n,t:[...new Set(c.t)],f:c.f};}
  clean.claimed=[...new Set(o.claimed.filter(id=>SETS.some(a=>a[0]===id)))];
  clean.last=o.last.filter(c=>c&&byId[c.id]&&clean.cards[c.id]?.t.includes(c.t)&&typeof c.isNew==='boolean').slice(0,3).map(({id,t,isNew})=>({id,t,isNew}));return clean;
@@ -25,7 +27,8 @@ if(typeof document!=='undefined') boot();
 function boot(){
 let data=fresh(),storageFailed=false;
 try{const v=localStorage.getItem(KEY);if(v)data=checked(JSON.parse(v));}catch{storageFailed=true;}
-let page='home',pack='forest',current=0,mode='grid',filter='all',query='',kingdom='',tier='',drag=false,openLock=false;
+let page='home',pack='forest',current=0,mode='grid',filter='all',query='',kingdom='',tier='',openLock=false,phase='',fancy=false,blockClickUntil=0;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const status=$('status'),app=$('app'),dialog=$('modal');
 const msg=s=>{status.textContent=s;};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data));storageFailed=false;}catch{storageFailed=true;msg('无法写入浏览器存档，请导出备份。');}}
@@ -36,20 +39,20 @@ const btn=(label,act,cls='light-button',extras='')=>'<button type="button" class
 function packArt(p){
  const gs=Array.from({length:115},(_,i)=>'<circle cx="'+((i*161+31)%229)+'" cy="'+((i*i*47+101*i+23)%329)+'" r="'+(i%14===0?1.6:.43+(i%5)*.1)+'" opacity="'+(.12+i%7*.09)+'"/>').join('');
  const twinkle=Array.from({length:6},(_,i)=>'<path transform="translate('+((67+i*39)%213+9)+' '+((49+i*63)%310+11)+')" d="M0 -6 1.4 -1.4 6 0 1.4 1.4 0 6 -1.4 1.4 -6 0 -1.4 -1.4Z" opacity="'+(.4+(i%3)*.24)+'"/>').join('');
- const shape=p.id==='forest'?'M33 9 17 30h8L11 46h15L9 60h20v11h8V60h20L40 46h14L41 30h8z M64 24 53 42h7L49 55h12v11h6V55h12L68 42h7z':p.id==='water'?'M12 47q12-10 24 0t24 0t20 0v8q-10-7-20 1t-24 0t-24 0z M12 63q12-10 24 0t24 0t20 0v8q-10-7-20 1t-24 0t-24 0z M45 12q-22 23-12 29t15-6q4-8-3-23z':'M9 49q13-16 28-7l12-22 19 2 16 31v15H9z M11 70q14-8 28 0t28 0 18-1v8H11z';
+ const shape=p.id==='forest'?'M33 9 17 30h8L11 46h15L9 60h20v11h8V60h20L40 46h14L41 30h8z M64 24 53 42h7L49 55h12v11h6V55h12L68 42h7z':p.id==='water'?'M12 47q12-10 24 0t24 0t20 0v8q-10-7-20 1t-24 0t-24 0z M12 63q12-10 24 0t24 0t20 0v8q-10-7-20 1t-24 0t-24 0z M45 12q-22 23-12 29t15-6q4-8-3-23z':p.id==='meadow'?'M45 32c-20-23-38 12-10 13-15 20 16 31 19 8 23 3 29-28 3-24 2-19-22-21-12 3z M46 55h4v22h-4z':p.id==='deep'?'M17 31l11 10 9-5 6-9h9l6 8h10l13 9-13 9H38l-11-7-11 7z M52 28l5-8 9 1 4 6-5 3-5-5z':'M9 49q13-16 28-7l12-22 19 2 16 31v15H9z M11 70q14-8 28 0t28 0 18-1v8H11z';
  return '<svg aria-hidden="true" class="stars" viewBox="0 0 234 336" fill="#e6edf9">'+gs+twinkle+'</svg><span class="label-light">3 张卡</span><svg class="orb" aria-hidden="true" viewBox="0 0 92 92"><defs><radialGradient id="planet" cx=".31" cy=".23" r=".78"><stop stop-color="#bee9e9"/><stop offset=".41" stop-color="'+p.colors[2]+'"/><stop offset="1" stop-color="#1c234c"/></radialGradient><clipPath id="disc"><circle cx="46" cy="46" r="36"/></clipPath></defs><circle cx="46" cy="46" r="42" fill="#b6e7f31a"/><circle cx="46" cy="46" r="36" fill="url(#planet)" stroke="#9bc6d38c"/><path clip-path="url(#disc)" fill="#d3e4a0" opacity=".83" d="'+shape+'"/><ellipse cx="46" cy="46" rx="39" ry="12" transform="rotate(-27 46 46)" fill="none" stroke="#c8d9e77a"/></svg><span class="packname">'+p.name+'</span><span class="odds">'+TIER.map(badge).join('')+'</span>';
 }
 const silhouettes={
 mammal:'M8 18h8v-3h19v2h7v-6h3V8h3v4h5v4h3v8h-8v3h-4v11h-5V26H23v12h-5V27h-6v-4H8v-3H3v-4h5z',bird:'M12 23h8l-10-9h8l16 8 5-5 2-8h8v4h7l4 3h-8v8h-6l-4 8H23v-3H12z',bug:'M28 21 13 9 6 12v11l11 6-7 5 2 6 16-6 6-5h4l6 5 16 6 2-6-7-5 11-6V12l-7-3-15 12-6 4-2-7-2 7z',plant:'M34 7h4v32h-4z M33 27 21 23l-8-11 11 2 9 7z M39 20l9-9 12-2-7 11-14 6z M32 33l-14-3-7-8 13 2 9 4z M40 33l11-9 10 1-6 8-15 4z',flower:'M20 34h31l-2 4H22z M34 34V23h4v11z M13 12l11 3 5 6L35 6l6 15 7-6 12-3-5 14-11 6H28l-11-6z',fungus:'M27 23h17v15H27z M8 22v-5h5v-6h9V7h26v4h10v6h5v5H8z',frog:'M15 28v-6h7v-8h7v4h14v-4h7v8h7v6h6v6H48l-4 4H26l-4-4H9v-6z',fish:'M12 23 6 15h-2v18h3l7-7h5l7 5h21l13-8-13-8H30l-6-4v6h-4z',shrimp:'M10 16h8l4-7h18l10 6v12l-7 8H28v-8h12v-8h-9v5h-9l-6-4h-6z M25 33h13v5H26z',shell:'M21 35v-3h-7V18h4v-6h7V8h18v4h7v6h5v14h-7v4H21z',turtle:'M15 23h7v-7h23v5h7v-5h10v8h-8l-5 6v7h-7v-6H25v6h-7v-8h-7V23z',octopus:'M22 26v-9l7-8h15l7 8v9h7v4h5v6h-8v-5h-8v7h-5v-6h-9v6h-6v-8h-7v4h-9v-5h7z',star:'M35 5h5l5 11 16 1 2 5-13 7 3 14h-6l-10-9-11 9h-6l3-14-13-7 2-5 16-1z',jelly:'M12 22v-6h5v-5h8V7h23v4h8v5h5v6H12z M20 23h4v13h-4zm9 0h4v16h-4zm10 0h4v16h-4zm10 0h4v13h-4z',crab:'M5 13h5v5h7v-5h5v9h5v-7h20v7h5v-9h5v5h7v-5h5v11h-8v5h-8v6h-6v-5H27v5h-6v-6h-8v-5H5z'};
 function scene(s){
- const kind=s.packs[0], forest=kind==='forest', water=kind==='water';
- const pal=forest?['#727976','#4d6457','#697059','#869075','#b1a17d']:water?['#577688','#557b77','#446b68','#7e9a7f','#90ac9a']:['#6c7c92','#527c8d','#355d76','#74a2a8','#c2a780'];
+ const kind=s.packs[0], forest=kind==='forest'||kind==='meadow', water=kind==='water';
+ const pal=kind==='meadow'?['#9d9a80','#72835c','#7b8548','#a8a26e','#dac57c']:kind==='deep'?['#333d69','#253759','#23304d','#527a91','#789da9']:forest?['#727976','#4d6457','#697059','#869075','#b1a17d']:water?['#577688','#557b77','#446b68','#7e9a7f','#90ac9a']:['#6c7c92','#527c8d','#355d76','#74a2a8','#c2a780'];
  const seed=s.id*181;
  let p='<path fill="'+pal[0]+'" d="M0 0h160v84H0z"/><path fill="'+pal[1]+'" d="M0 34h32v-5h21v7h25v-5h22v5h29v-8h31v56H0z"/><path fill="'+pal[2]+'" d="M0 56h19v-6h21v5h33v-4h23v5h34v-6h30v34H0z"/>';
  for(let i=0;i<140;i++){const x=(seed+i*47+i*i*13)%160,y=(seed+i*31+i*i*7)%84;const z=(i+s.id)%9;p+='<rect x="'+x+'" y="'+y+'" width="'+(2+z%4)+'" height="'+(1+z%3)+'" fill="'+pal[i%5]+'" opacity=".45"/>';}
  for(let i=0;i<5;i++){const x=(seed+i*37)%154,y=21+(seed+i*23)%47;p+=forest?'<path fill="#3f5748" d="M'+x+' '+y+'h6v4h3v6h-3v7h-2v-7h-6v-5h2z"/>':'<path fill="'+pal[4]+'" opacity=".68" d="M'+x+' '+y+'h9v1h-9z"/>';}
  const colors=['#d0995e','#e3c279','#b88964','#d9d2b2','#b3a488','#ad8870','#8c7e63','#d9d8c1','#b16a4f','#a3a596','#90abb7','#645f60','#e1bd67','#e4ca82','#8aa460','#91a970','#769762','#9da26b','#d87353','#a86a4d','#8c9b55','#b3a757','#7e924f','#d0b179','#dc9a6a','#a79b7c','#fff0cd','#e7d0ed','#eda9ba','#eadb93','#d6a96a','#83b7ba','#d67f69','#b3a583','#b7c2a3','#b0a58f','#98884d','#aa8f70','#83885b','#b88a66','#8eaa76','#b5a077','#b9a372','#b58b80','#c38f80','#9997a5','#9fa6a5','#df9e8e','#ca845f','#e0c9dd','#dadfe2','#c4c5d2','#8cab68','#a9b86d','#7895a0','#7baaca','#b5af8f','#c0a17b','#91af69','#bac979'];
- const d=silhouettes[s.art],c=colors[s.id-1];
+ const d=silhouettes[s.art]||silhouettes.plant,c=colors[(s.id-1)%colors.length];
  p+='<ellipse cx="82" cy="64" rx="37" ry="5" fill="#232b3d" opacity=".38"/><path transform="translate(47 24)" d="'+d+'" fill="'+c+'" stroke="#343342" stroke-width="1.6" stroke-linejoin="round"/>';
  if(s.art==='mammal'){p+='<rect x="95" y="41" width="2" height="2" fill="#271e24"/>';if(s.id===1||s.id===3)p+='<path d="M64 43h4v9h-3v-5h-1z M74 41h3v10h-3z M83 42h3v9h-3z" fill="#483645"/>';if(s.id===8)p+='<path d="M65 49h8v11h-6z M87 46h6v13h-6z M94 37h5v6h-5z" fill="#4a4a53"/>';}
  if(s.art==='fish')p+='<rect x="96" y="44" width="2" height="2" fill="#282134"/>';
@@ -66,11 +69,13 @@ function nav(){
 }
 function home(){
  const p=PACKS.find(x=>x.id===pack);
- return '<section class="home"><header class="heading"><h1><span>万物</span>图鉴</h1><p>拆开自然的封签，点亮生命树</p></header><div class="stage"><div class="pouch-area"><span class="seal" aria-hidden="true">✧</span>'+btn(packArt(p),'open','pouch','id="pouch" aria-label="打开'+p.name+'" style="--pack-a:'+p.colors[0]+';--pack-b:'+p.colors[1]+'"')+'<span class="counter">'+(data.bonus?'礼物 ×'+data.bonus:data.stock[p.id]>0?'×'+data.stock[p.id]:'免费')+'</span></div><div class="switches" aria-label="选择卡包">'+PACKS.map(x=>btn(x.name,'pack:'+x.id,'chip','aria-pressed="'+(pack===x.id)+'"')).join('')+'</div><p class="hint">点击卡包，或向右拖动封签</p><div class="row">'+btn('查看卡池','pool','small')+btn('概率','odds','small')+(data.last.length?btn('上一次开包','recent','small'):'')+'</div><p class="meta">开包 '+data.opened+' 次 · 发现 '+count()+' / '+SPECIES.length+' 种</p></div></section>';
+ const sw=PACKS.map(x=>btn(x.name,'pack:'+x.id,'pack-choice','aria-pressed="'+(pack===x.id)+'"')).join('');
+ return '<section class="home"><header class="heading"><h1><span>万物</span>图鉴</h1><p>拆开自然的封签，点亮生命树</p></header><div class="stage"><div class="pouch-area" id="pouch-stage"><span class="seal" aria-hidden="true">◉</span>'+btn('<span class="pack-print">'+packArt(p)+'</span><span class="tear-track" aria-hidden="true"><span></span></span><span class="tear-cap" aria-hidden="true"></span>','open','pouch','id="pouch" aria-label="打开'+p.name+'" style="--pack-a:'+p.colors[0]+';--pack-b:'+p.colors[1]+'"')+'<div class="pop-card" aria-hidden="true"><span>✦</span></div><span class="counter">'+(data.bonus?'礼物 ×'+data.bonus:data.stock[p.id]>0?'×'+data.stock[p.id]:'免费')+'</span></div><p id="pull-hint" class="hint">轻点开包 · 或向右滑动封签</p><div class="switches pack-switches" aria-label="选择卡包">'+sw+'</div><div class="row">'+btn('查看卡池','pool','small')+btn('概率','odds','small')+(data.last.length?btn('上一次开包','recent','small'):'')+'</div><p class="meta">开包 '+data.opened+' 次 · 发现 '+count()+' / '+SPECIES.length+' 种</p></div></section>';
 }
 function displayDraw(){
  const hit=data.last[current];if(!hit)return home();
- const s=byId[hit.id]; return '<section class="draw" aria-label="本次开包"><div class="draw-head">'+btn('返回开包','go:home')+'<span class="meta">本包 '+(current+1)+' / '+data.last.length+'</span>'+btn('图鉴','go:collection')+'</div>'+card(s,hit.t,hit.isNew)+'<div class="dots" aria-label="本包卡片">'+data.last.map((v,i)=>btn(String(i+1),'slot:'+i,'','aria-label="第 '+(i+1)+' 张卡" aria-current="'+(current===i)+'"')).join('')+'</div>'+btn('<i>✦</i>'+(current<data.last.length-1?'下一张':'下一包')+'<b aria-hidden="true">➜</b>','next','next')+'</section>';
+ const s=byId[hit.id], last=current===data.last.length-1;
+ return '<section class="draw '+(fancy?'from-pack ':'')+'reveal-'+hit.t+'" aria-label="本次开包"><div class="draw-head">'+btn('返回开包','go:home')+'<span class="meta">本包 '+(current+1)+' / '+data.last.length+'</span>'+btn('图鉴','go:collection')+'</div><div class="draw-card" id="draw-card">'+card(s,hit.t,hit.isNew)+'</div><div class="dots" aria-label="本包卡片">'+data.last.map((v,i)=>btn(String(i+1),'slot:'+i,'','aria-label="第 '+(i+1)+' 张卡" aria-current="'+(current===i)+'"')).join('')+'</div>'+btn('<i aria-hidden="true">✦</i>'+(last?'下一包':'下一张')+'<b aria-hidden="true">➜</b>','next','next')+'</section>';
 }
 function tile(s){
  const c=data.cards[s.id];
@@ -100,22 +105,37 @@ function render(){
  nav();
 }
 function switchPage(to){page=to;render();window.scrollTo(0,0);}
+function homeAgain(){fancy=false;switchPage('home');$('pouch')?.focus({preventScroll:true});}
+function slot(n){if(n<0||n>=data.last.length)return;current=n;fancy=false;render();msg('第 '+(current+1)+' 张：'+byId[data.last[current].id].name);}
+function nextCard(){if(current<data.last.length-1){slot(current+1);app.querySelector('.next')?.focus({preventScroll:true});}else homeAgain();}
 function showModal(html,kind=''){dialog.dataset.kind=kind;dialog.innerHTML='<form method="dialog"><button class="light-button close" aria-label="关闭">关闭</button></form>'+html;if(!dialog.open)dialog.showModal();}
 function details(id){const s=byId[id];if(!s)return;const c=data.cards[id];showModal(c?card(s,best(s)):'<h2>'+s.name+'</h2><p><i>'+s.sci+'</i></p><p>出现于：'+s.packs.map(k=>PACKS.find(p=>p.id===k).name).join('、')+'</p><p>可用 '+cost+' 枚观察笔记补录此物种。</p>'+btn('用笔记补录','redeem:'+id,'light-button',data.notes<cost?'disabled':''),'detail:'+id);}
 function openPack(){
- if(openLock)return;openLock=true;const pouch=$('pouch');
- if(pouch&&!matchMedia('(prefers-reduced-motion: reduce)').matches){pouch.animate([{transform:'rotate(0)'},{transform:'rotate(3deg) scale(.98)'},{transform:'rotate(-4deg) scale(.92)',opacity:.15}],{duration:240,fill:'both'});}
- setTimeout(()=>{drawIn(data,pack);save();current=0;switchPage('draw');msg('打开卡包，获得三张卡。第一张：'+byId[data.last[0].id].name);openLock=false;},pouch?235:0);
+ if(openLock||page!=='home'||dialog.open)return;
+ const chosen=pack,stage=$('pouch-stage'),pouch=$('pouch');
+ openLock=true;phase='opening';
+ stage?.classList.remove('dragging'); stage?.classList.add('opening');
+ pouch?.setAttribute('aria-disabled','true');
+ const hint=$('pull-hint'); if(hint)hint.textContent='封签已撕开';
+ msg('正在打开'+PACKS.find(x=>x.id===chosen).name);
+ if(!reduced.matches&&navigator.vibrate&&document.visibilityState==='visible'){try{navigator.vibrate(13);}catch{}}
+ setTimeout(()=>{
+  drawIn(data,chosen);save();current=0;fancy=true;openLock=false;phase='';
+  switchPage('draw');app.querySelector('.next')?.focus({preventScroll:true});
+  msg('打开卡包，获得三张卡。第一张：'+byId[data.last[0].id].name);
+ },reduced.matches?0:680);
 }
 document.addEventListener('click',ev=>{
  const el=ev.target.closest('[data-act]');if(!el||el.disabled)return;
  const [a,v]=el.dataset.act.split(':');
+ if(openLock)return;
+ if(a==='open'&&performance.now()<blockClickUntil)return;
  if(a==='go')switchPage(v);
  if(a==='pack'){pack=v;render();}
  if(a==='open')openPack();
- if(a==='recent'){current=0;switchPage('draw');}
- if(a==='slot'){current=Number(v);render();msg(byId[data.last[current].id].name);}
- if(a==='next'){if(current<data.last.length-1){current++;render();msg(byId[data.last[current].id].name);app.querySelector('.next')?.focus({preventScroll:true});}else openPack();}
+ if(a==='recent'&&data.last.length){current=0;fancy=false;switchPage('draw');}
+ if(a==='slot'){slot(Number(v));app.querySelector('[aria-current=true]')?.focus({preventScroll:true});}
+ if(a==='next')nextCard();
  if(a==='mode'){mode=v;render();}
  if(a==='filter'){filter=v;render();}
  if(a==='tier'){tier=v;render();}
@@ -133,9 +153,39 @@ document.addEventListener('input',ev=>{if(ev.target.id==='search'){query=ev.targ
 document.addEventListener('change',async ev=>{if(ev.target.id==='kingdom'){kingdom=ev.target.value;$('list').innerHTML=collectionList();}
  if(ev.target.id==='import'&&ev.target.files[0]){try{const file=ev.target.files[0];if(file.size>1e6)throw Error('备份文件太大');const next=checked(JSON.parse(await file.text()));data=next;save();render();showModal('<h2>存档已导入</h2><p>当前图鉴已恢复至 '+count()+' 个物种。'+(storageFailed?' 此浏览器无法写入存档，请保留原备份。':'')+'</p>');}catch(e){showModal('<h2>无法导入</h2><p>请检查这是否是本游戏导出的 JSON 备份。原存档未改动。</p>');}ev.target.value='';}
 });
-let start=null;
-app.addEventListener('pointerdown',e=>{const pouch=e.target.closest('#pouch');if(pouch){start=e.clientX;drag=false;pouch.setPointerCapture?.(e.pointerId);}});
-app.addEventListener('pointerup',e=>{if(start!==null&&e.clientX-start>45){drag=true;openPack();}start=null;});
-app.addEventListener('pointercancel',()=>{start=null;});
+let start=null,swipe=null;
+app.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary||e.button!==0||openLock)return;
+ const pouch=e.target.closest('#pouch');
+ if(pouch){start={x:e.clientX,y:e.clientY,id:e.pointerId};pouch.setPointerCapture?.(e.pointerId);}
+ else if(page==='draw'&&e.target.closest('#draw-card')&&!e.target.closest('button'))swipe={x:e.clientX,y:e.clientY,id:e.pointerId};
+});
+app.addEventListener('pointermove',e=>{
+ if(!start||e.pointerId!==start.id||phase==='opening')return;
+ const dx=e.clientX-start.x, dy=e.clientY-start.y;
+ if(!start.active&&(dx < -7 || Math.abs(dy)>Math.abs(dx)+8)){start.cancel=true;return;}
+ if(start.cancel||(!start.active&&dx<7))return;
+ start.active=true;phase='drag';
+ const stage=$('pouch-stage'), w=$('pouch')?.getBoundingClientRect().width||200;
+ const pull=Math.max(0,Math.min(w,dx));
+ stage?.classList.add('dragging');stage?.style.setProperty('--pull',pull+'px');stage?.style.setProperty('--progress',Math.min(1,pull/(w*.72)));
+});
+function endDrag(e,cancel=false){
+ if(start&&e.pointerId===start.id){
+  const dx=e.clientX-start.x,dy=e.clientY-start.y;
+  const threshold=Math.min(94,($('pouch')?.getBoundingClientRect().width||200)*.43);
+  const completed=!cancel&&!start.cancel&&dx>=threshold&&dx>Math.abs(dy);
+  if(start.active||completed||start.cancel)blockClickUntil=performance.now()+330;
+  if(completed)openPack();
+  else {const stage=$('pouch-stage');stage?.classList.remove('dragging');stage?.style.setProperty('--pull','0px');stage?.style.setProperty('--progress','0');phase='';}
+  start=null;
+ }
+ if(swipe&&e.pointerId===swipe.id){const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;if(!cancel&&Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.35){const direction=dx<0?1:-1;slot(current+direction);}swipe=null;}
+}
+app.addEventListener('pointerup',e=>endDrag(e));
+app.addEventListener('pointercancel',e=>endDrag(e,true));
+app.addEventListener('lostpointercapture',e=>{if(start&&e.pointerId===start.id)endDrag(e,true);});
+document.addEventListener('keydown',e=>{if(page!=='draw'||dialog.open||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();slot(current+(e.key==='ArrowRight'?1:-1));}});
+
 render();
 }
