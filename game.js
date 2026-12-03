@@ -61,16 +61,17 @@ function packArt(p){
 }
 const silhouettes={
 mammal:'M8 18h8v-3h19v2h7v-6h3V8h3v4h5v4h3v8h-8v3h-4v11h-5V26H23v12h-5V27h-6v-4H8v-3H3v-4h5z',bird:'M12 23h8l-10-9h8l16 8 5-5 2-8h8v4h7l4 3h-8v8h-6l-4 8H23v-3H12z',bug:'M28 21 13 9 6 12v11l11 6-7 5 2 6 16-6 6-5h4l6 5 16 6 2-6-7-5 11-6V12l-7-3-15 12-6 4-2-7-2 7z',plant:'M34 7h4v32h-4z M33 27 21 23l-8-11 11 2 9 7z M39 20l9-9 12-2-7 11-14 6z M32 33l-14-3-7-8 13 2 9 4z M40 33l11-9 10 1-6 8-15 4z',flower:'M20 34h31l-2 4H22z M34 34V23h4v11z M13 12l11 3 5 6L35 6l6 15 7-6 12-3-5 14-11 6H28l-11-6z',fungus:'M27 23h17v15H27z M8 22v-5h5v-6h9V7h26v4h10v6h5v5H8z',frog:'M15 28v-6h7v-8h7v4h14v-4h7v8h7v6h6v6H48l-4 4H26l-4-4H9v-6z',fish:'M12 23 6 15h-2v18h3l7-7h5l7 5h21l13-8-13-8H30l-6-4v6h-4z',shrimp:'M10 16h8l4-7h18l10 6v12l-7 8H28v-8h12v-8h-9v5h-9l-6-4h-6z M25 33h13v5H26z',shell:'M21 35v-3h-7V18h4v-6h7V8h18v4h7v6h5v14h-7v4H21z',turtle:'M15 23h7v-7h23v5h7v-5h10v8h-8l-5 6v7h-7v-6H25v6h-7v-8h-7V23z',octopus:'M22 26v-9l7-8h15l7 8v9h7v4h5v6h-8v-5h-8v7h-5v-6h-9v6h-6v-8h-7v4h-9v-5h7z',star:'M35 5h5l5 11 16 1 2 5-13 7 3 14h-6l-10-9-11 9h-6l3-14-13-7 2-5 16-1z',jelly:'M12 22v-6h5v-5h8V7h23v4h8v5h5v6H12z M20 23h4v13h-4zm9 0h4v16h-4zm10 0h4v16h-4zm10 0h4v13h-4z',crab:'M5 13h5v5h7v-5h5v9h5v-7h20v7h5v-9h5v5h7v-5h5v11h-8v5h-8v6h-6v-5H27v5h-6v-6h-8v-5H5z'};
+const photoPath=s=>'photos/'+Math.floor((s.id-1)/15)+'/'+s.id+'.svg';
 const photoFor=s=>typeof ATLAS_PHOTOS==='object'&&Object.hasOwn(ATLAS_PHOTOS,s.id)?ATLAS_PHOTOS[s.id]:null;
 const LICENSE_LABELS={'cc0':'CC0','cc-by':'CC BY 4.0','cc-by-sa':'CC BY-SA 4.0','pd':'公有领域'};
 function photoCredit(s){
  const p=photoFor(s);if(!p)return '<p class="photo-credit">像素示意图 · 暂无已核实授权实拍</p>';
  const lic=p.licenseUrl||({'cc0':'https://creativecommons.org/publicdomain/zero/1.0/','cc-by':'https://creativecommons.org/licenses/by/4.0/','cc-by-sa':'https://creativecommons.org/licenses/by-sa/4.0/'})[p.license];
- return '<p class="photo-credit">实拍 · <a href="'+esc(p.source)+'" target="_blank" rel="noopener noreferrer">'+esc(p.author)+'</a> · <a href="'+esc(lic)+'" target="_blank" rel="noopener noreferrer">'+esc(p.licenseLabel||LICENSE_LABELS[p.license])+'</a><br><span>已缩放；卡面裁切显示</span></p>';
+ return '<p class="photo-credit">实拍 · <a href="'+esc(p.source)+'" target="_blank" rel="noopener noreferrer">'+esc(p.author)+'</a> · <a href="'+esc(lic)+'" target="_blank" rel="noopener noreferrer">'+esc(p.licenseLabel||LICENSE_LABELS[p.license])+'</a><br><span>完整画幅 · 按原比例显示</span></p>';
 }
 function scene(s,lazy=false){
  const ph=photoFor(s);
- if(ph)return '<div class="scene scene-photo"><span class="scene-fallback" aria-hidden="true">◈</span><img src="photos/'+Math.floor((s.id-1)/15)+'/'+s.id+'.svg" alt="'+s.name+'实拍" '+(lazy?'loading="lazy"':'fetchpriority="high"')+' decoding="async"><span class="specnum">NO. '+String(s.id).padStart(3,'0')+'</span><span class="photo-mark">实拍</span></div>';
+ if(ph)return '<div class="scene scene-photo"><div class="photo-plate"><span class="scene-fallback" aria-hidden="true">◈</span><img src="'+photoPath(s)+'" alt="'+s.name+'实拍" '+(lazy?'loading="lazy"':'fetchpriority="high"')+' decoding="async"></div><div class="photo-strip"><span class="specnum">NO. '+String(s.id).padStart(3,'0')+'</span><span class="photo-mark">实拍</span>'+(!lazy?btn('<span aria-hidden="true">⌕</span> 高清大图','photo:'+s.id,'photo-zoom','aria-label="查看'+s.name+'高清大图"'):'')+'</div></div>';
 
  const kind=s.packs[0], forest=kind==='forest'||kind==='meadow', water=kind==='water';
  const pal=kind==='meadow'?['#9d9a80','#72835c','#7b8548','#a8a26e','#dac57c']:kind==='deep'?['#333d69','#253759','#23304d','#527a91','#789da9']:forest?['#727976','#4d6457','#697059','#869075','#b1a17d']:water?['#577688','#557b77','#446b68','#7e9a7f','#90ac9a']:['#6c7c92','#527c8d','#355d76','#74a2a8','#c2a780'];
@@ -177,7 +178,7 @@ function switchPage(to){page=to;render();window.scrollTo(0,0);}
 function homeAgain(){fancy=false;switchPage('home');$('pouch')?.focus({preventScroll:true});}
 function slot(n){if(n<0||n>=data.last.length)return;current=n;fancy=false;render();msg('第 '+(current+1)+' 张：'+byId[data.last[current].id].name);}
 function nextCard(){if(current<data.last.length-1){slot(current+1);app.querySelector('.next')?.focus({preventScroll:true});}else homeAgain();}
-function showModal(html,kind=''){dialog.dataset.kind=kind;dialog.innerHTML='<form method="dialog"><button class="light-button close" aria-label="关闭">关闭</button></form>'+html;if(!dialog.open)dialog.showModal();}
+function showModal(html,kind=''){dialog.dataset.kind=kind;dialog.classList.remove('photo-dialog');dialog.removeAttribute('aria-labelledby');dialog.innerHTML='<form method="dialog"><button class="light-button close" aria-label="关闭">关闭</button></form>'+html;if(!dialog.open)dialog.showModal();}
 function details(id){const s=byId[id];if(!s)return;const c=data.cards[id];showModal(c?card(s,best(s)):'<h2>'+s.name+'</h2><p><i>'+s.sci+'</i></p><p>出现于：'+s.packs.map(k=>PACKS.find(p=>p.id===k).name).join('、')+'</p><p>可用 '+cost+' 枚观察笔记补录此物种。</p>'+btn('用笔记补录','redeem:'+id,'light-button',data.notes<cost?'disabled':''),'detail:'+id);}
 const cutRange=w=>Math.min(170,Math.max(92,w*.72));
 let cutProgress=0, particleAt=-1000;
@@ -223,6 +224,37 @@ function openPack(from=cutProgress){
  }
  requestAnimationFrame(frame);
 }
+let photoSequence=0;
+function photoViewer(s){
+ const p=photoFor(s);if(!p)return;
+ const hd=typeof ATLAS_HD==='object'&&Object.hasOwn(ATLAS_HD,s.id)?ATLAS_HD[s.id]:null, ticket=++photoSequence;
+ showModal('<h2 id="photo-dialog-title">'+s.name+' · 实拍</h2><div class="photo-view-scroll" id="photo-scroll" tabindex="0" aria-label="整张照片"><img id="photo-large" src="'+photoPath(s)+'" alt="'+s.name+'实拍全图" referrerpolicy="no-referrer"></div><div class="photo-view-controls">'+btn('适合屏幕','photo-fit','tiny','aria-pressed="true"')+btn('原尺寸','photo-actual','tiny','aria-pressed="false"')+'<a class="tiny" href="'+esc(p.source)+'" target="_blank" rel="noopener noreferrer">摄影原页</a><span id="photo-quality" role="status">'+(hd?'正在加载高清图…':'正在显示完整预览')+'</span></div>'+photoCredit(s),'photo');
+ dialog.classList.add('photo-dialog');dialog.setAttribute('aria-labelledby','photo-dialog-title');
+ const status=$('photo-quality'),shown=$('photo-large'), valid=()=>dialog.open&&dialog.dataset.kind==='photo'&&ticket===photoSequence;
+ const dims=im=>im.naturalWidth+' × '+im.naturalHeight;
+ function loaded(){if(valid()&&!hd&&shown.naturalWidth)status.textContent='完整预览 · '+dims(shown);}
+ if(shown.complete)loaded();else shown.addEventListener('load',loaded,{once:true});
+ function tryLarge(list){
+  const url=list.shift();if(!url){if(valid())status.textContent='高清暂不可用 · 当前为完整预览';return;}
+  const im=new Image();im.referrerPolicy='no-referrer';
+  let pending=true;
+  const next=()=>{if(!pending)return;pending=false;clearTimeout(timer);if(valid())tryLarge(list);};
+  const timer=setTimeout(next,4500);
+  im.onload=()=>{if(!pending)return;pending=false;clearTimeout(timer);if(valid()){
+    if(im.naturalWidth<540&&im.naturalHeight<540){tryLarge(list);return;}
+    shown.src=url;status.textContent='高清 · '+dims(im);
+  }};
+  im.onerror=next;im.src=url;
+ }
+ if(hd)tryLarge([hd.local,hd.url].filter(Boolean));
+}
+function photoZoom(actual){
+ const scroll=$('photo-scroll');if(!scroll)return;
+ scroll.classList.toggle('actual-size',actual);
+ const set=(name,v)=>dialog.querySelector('[data-act="'+name+'"]')?.setAttribute('aria-pressed',String(v));set('photo-fit',!actual);set('photo-actual',actual);
+ if(!actual){scroll.scrollTop=0;scroll.scrollLeft=0;}
+}
+dialog.addEventListener('click',e=>{if(dialog.dataset.kind==='photo'&&e.target===dialog){const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();}});
 async function shareCard(s){
  const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('species',String(s.id));
  const title='万物图鉴 · '+s.name;
@@ -248,6 +280,8 @@ document.addEventListener('click',ev=>{
  if(a==='tier'){tier=tier===v?'':v;render();}
  if(a==='show'){const id=Number(v);if(byId[id]&&data.cards[id]&&page==='collection'&&!dialog.open){detailId=id;detailBack='collection';collectionY=window.scrollY;switchPage('detail');app.querySelector('.back-pill')?.focus({preventScroll:true});}else details(id);}
  if(a==='back'){const restore=detailBack==='collection'&&collectionY;switchPage(detailBack);if(restore)window.scrollTo(0,restore);}
+ if(a==='photo'&&byId[Number(v)])photoViewer(byId[Number(v)]);
+ if(a==='photo-fit'||a==='photo-actual')photoZoom(a==='photo-actual');
  if(a==='share'){const s=byId[Number(v)];if(s)shareCard(s);}
  if(a==='fav'&&data.cards[v]){const oldY=window.scrollY;data.cards[v].f=!data.cards[v].f;save();render();if(dialog.open)details(Number(v));else window.scrollTo(0,oldY);msg(data.cards[v].f?'已收藏':'已取消收藏');}
  if(a==='stat'){const hit=String(v).match(/^(\d+)-(-?\d+)$/);if(hit&&byId[hit[1]]&&Number(hit[2])>=-1&&Number(hit[2])<STAT_NAMES.length)showModal(rankText(byId[hit[1]],Number(hit[2])));}

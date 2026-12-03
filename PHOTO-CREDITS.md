@@ -1,6 +1,6 @@
 # Photo credits / 摄影署名
 
-The files in photos/ contain separate photographs resized and encoded as WebP. Artwork is cropped for card display. Photo licenses are independent of the game code. [CC0](https://creativecommons.org/publicdomain/zero/1.0/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+The files in photos/ contain separate photographs resized and encoded as WebP. The current card and photo viewer show the complete image frame without cropping. The HD viewer may load a larger image from the same source or a separately resized copy made for the game. Photo licenses are independent of the game code. [CC0](https://creativecommons.org/publicdomain/zero/1.0/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 | ID | Species | Photographer and original | License |
 | --- | --- | --- | --- |
